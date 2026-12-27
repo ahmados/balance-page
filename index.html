@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Balance">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>Balance</title>
+<style>
+:root{color-scheme:light;--card:#fff;--ink:#191919;--soft:#666;--grid:#e9e9e5;--line:#e2e2dc;--series:#257de0;--btn:#1f5fd0;--btnink:#fff;--up:#1b7a43;--down:#b3372b}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--card:#111;--ink:#efefef;--soft:#9c9c9c;--grid:#262626;--line:#333;--series:#338ced;--btn:#5b93f5;--btnink:#0c1322;--up:#63c98d;--down:#f0897d}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--card);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:560px;min-height:100dvh;margin:0 auto;display:flex;flex-direction:column;padding:calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left))}
+h1{margin:0;font-size:16px;font-weight:500;color:var(--soft)}
+#total{margin:0;font-size:54px;line-height:1.12;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#total.old{opacity:.45}
+#sub{margin:4px 0 0;font-size:17px;min-height:24px}#when{margin:2px 0 0;color:var(--soft);font-size:15px;min-height:21px}
+.up{color:var(--up)}.down{color:var(--down)}
+#note{margin:12px 0 0;font-size:15px;color:var(--down)}#note:empty{display:none}
+h2{margin:22px 0 4px;font-size:16px;font-weight:600}
+#plot{position:relative;height:clamp(230px,36dvh,340px);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#plot svg{display:block;width:100%;height:100%;overflow:visible}
+#plot text{font-size:12px;fill:var(--soft);font-variant-numeric:tabular-nums}
+#plot text.v{fill:var(--ink);font-weight:600}
+#empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft);font-size:15px;text-align:center}
+#tip{position:absolute;top:0;left:0;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:14px;white-space:nowrap;box-shadow:0 2px 12px rgb(0 0 0/.18);display:none}
+#tip b{display:block;font-size:17px;font-variant-numeric:tabular-nums}#tip span{color:var(--soft)}
+dl{margin:14px 0 0}dl div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--line)}
+dt{color:var(--soft)}dd{margin:0;font-variant-numeric:tabular-nums;text-align:right}
+details{border-top:1px solid var(--line);font-size:15px}summary{cursor:pointer;color:var(--soft);padding:11px 0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-bottom:12px}th,td{padding:5px 0;text-align:right;font-weight:400}th{color:var(--soft)}th:first-child,td:first-child{text-align:left}
+.bar{position:sticky;bottom:0;margin-top:auto;padding:12px 0 4px;background:var(--card)}
+button{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--btn);color:var(--btnink);font-family:inherit;font-size:18px;font-weight:600;touch-action:manipulation}
+button:disabled{opacity:.6}
+button:focus-visible,#plot:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:8px}
+#ask{margin-top:20px}#ask label{display:block;margin-bottom:6px}input{width:100%;min-height:50px;padding:0 12px;font-size:16px;font-family:inherit;border:1px solid var(--soft);border-radius:12px;background:var(--card);color:var(--ink);margin-bottom:12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Full balance</h1>
+<p id="total" aria-live="polite">$–</p>
+<p id="sub"></p>
+<p id="when"></p>
+<p id="note" role="status"></p>
+<form id="ask" hidden><label for="address">Paste your wallet address once. It stays on this phone.</label><input id="address" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x…"><button type="submit">Save</button></form>
+<div id="view">
+<h2>Last 24 hours</h2>
+<div id="plot" tabindex="0" role="img" aria-label="Line chart of the balance over the last 24 hours. The same numbers are in the table below."><div id="empty">Loading the last 24 hours…</div><div id="tip"></div></div>
+<dl>
+<div><dt>Cash</dt><dd id="cash">–</dd></div>
+<div><dt>Shares in running markets</dt><dd id="open">–</dd></div>
+<div><dt>Winnings not paid out yet</dt><dd id="won">–</dd></div>
+<div><dt>Last trade</dt><dd id="trade">–</dd></div>
+</dl>
+<details><summary>Numbers by hour</summary><table><thead><tr><th>Almaty time</th><th>Balance</th><th>Lowest</th><th>Highest</th></tr></thead><tbody id="rows"></tbody></table></details>
+</div>
+<div class="bar"><button id="go" type="button">Check again</button></div>
+</main>
+<script>
+"use strict";
+// Read-only: public chain history + public position data for one wallet address. No keys, no orders.
+// The address is not in this file: it comes from the link (#0x...) or the box, and is kept on this device only.
+const CHAIN = "https://polygon.gateway.tenderly.co";
+const DATA = "https://data-api.polymarket.com/v2/positions", CLOB = "https://clob.polymarket.com/";
+const PUSD = "0xc011a7e12a19f7b1f670d46f03b03f3342e82dfb", MOVE = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const ONE = "0xc3d58168c5ae7397731d063d5bbf3d657854427343f4c083240f7aacaa2d0f62", MANY = "0x4a39dc06d4c0dbc64b70af90fd698a233a518aa5d07e595d983b8c0526c8f7fb";
+const KEEP = "balance-day-1", SAFE = 100, SPAN = 100000, HOUR = 3600, DAY = 24 * HOUR, WARM = 2400, ZONE = 5 * HOUR;
+const $ = id => document.getElementById(id);
+const usd = x => x.toLocaleString("en-US", {style: "currency", currency: "USD"}).replace("-", "−");
+const w64 = x => BigInt(x).toString(16).padStart(64, "0"), hex = n => "0x" + n.toString(16);
+const word = (h, i) => BigInt("0x" + h.slice(2 + 64 * i, 66 + 64 * i));
+const store = {get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* works without it, only slower */ } }};
+const good = a => /^0x[0-9a-f]{40}$/i.test(a || "");
+let WALLET = "", ME = "";
+
+async function getJson(url, opt = {}) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+  try {
+    const r = await fetch(url, {...opt, cache: "no-store", signal: c.signal});
+    if (!r.ok) throw Object.assign(new Error("status " + r.status), {busy: r.status === 429 || r.status >= 500});
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+// The public node turns bursts away ("too many requests"): wait a little longer each time, then ask again.
+async function rpc(node, method, params) {
+  const body = JSON.stringify({jsonrpc: "2.0", id: 1, method, params});
+  for (let n = 0; ; n++) {
+    try {
+      const j = await getJson(node, {method: "POST", headers: {"Content-Type": "application/json"}, body});
+      if (j.result === undefined || j.result === null || j.error) throw new Error("node");
+      return j.result;
+    } catch (e) {
+      if (!e.busy || n === 5) throw e;
+      $("go").textContent = "Waiting for the server…";
+      await new Promise(r => setTimeout(r, 1000 * (n + 1) + 400 * Math.random()));
+    }
+  }
+}
+async function cashAt(node, block) {
+  const r = await rpc(node, "eth_call", [{to: PUSD, data: "0x70a08231" + w64(WALLET)}, block]);
+  if (!/^0x[0-9a-f]{64}$/i.test(r)) throw new Error("node");
+  return Number(BigInt(r));
+}
+const page = (status, sort, cursor, extra) => {
+  const q = new URLSearchParams({user: WALLET, status, sort_by: sort, limit: "1000", filter_amount: "0", ...extra, _: Date.now()});
+  if (cursor) q.set("cursor", cursor);
+  return getJson(DATA + "?" + q).then(j => { if (!Array.isArray(j.data)) throw new Error("shares"); return j; });
+};
+
+// ---- the last day: kept on this phone, only new blocks are loaded ----
+// block = last block read, t0 = time of the first moment kept, base = cash then (micro-dollars), hold = shares held then [[token, shares, cost]]
+// tx = [time, cash change, [[token, shares, cost], ...]], done[token] = [market end, 1 won / 0 lost], token = index in tok
+let memory = null;
+function readKept() {
+  if (memory) return memory;
+  try { const k = JSON.parse(store.get(KEEP)); if (k && k.wallet === WALLET && Array.isArray(k.tx) && Array.isArray(k.hold)) return memory = k; } catch (e) { /* start over */ }
+  return null;
+}
+function writeKept(k) { memory = {...k, wallet: WALLET}; store.set(KEEP, JSON.stringify(memory)); }
+
+async function newTx(from, to) {
+  const logs = new Map(), jobs = [];
+  for (let a = from; a <= to; a += SPAN) {
+    const r = {fromBlock: hex(a), toBlock: hex(Math.min(a + SPAN - 1, to))};
+    jobs.push({...r, address: PUSD, topics: [MOVE, ME]}, {...r, address: PUSD, topics: [MOVE, null, ME]}, {...r, topics: [[ONE, MANY], null, ME]}, {...r, topics: [[ONE, MANY], null, null, ME]});
+  }
+  const work = async () => { for (let j; (j = jobs.shift());) for (const l of await rpc(CHAIN, "eth_getLogs", [j])) logs.set(l.transactionHash + l.logIndex, l); };
+  await Promise.all([work(), work()]);
+  const by = new Map();
+  for (const l of [...logs.values()].sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex)) {
+    if (!l.blockTimestamp) throw new Error("node");
+    if (!by.has(l.transactionHash)) by.set(l.transactionHash, {block: Number(l.blockNumber), t: Number(l.blockTimestamp), cash: 0, moves: []});
+    const x = by.get(l.transactionHash), cash = l.topics[0] === MOVE, me = ME.slice(-40);
+    const sign = Number(l.topics[cash ? 2 : 3].toLowerCase().endsWith(me)) - Number(l.topics[cash ? 1 : 2].toLowerCase().endsWith(me));
+    if (cash) x.cash += sign * Number(BigInt(l.data));
+    else if (l.topics[0] === ONE) x.moves.push([word(l.data, 0).toString(), sign * Number(word(l.data, 1))]);
+    else { const p = Number(word(l.data, 0)) / 32, q = Number(word(l.data, 1)) / 32, n = Number(word(l.data, p)); for (let i = 1; i <= n; i++) x.moves.push([word(l.data, p + i).toString(), sign * Number(word(l.data, q + i))]); }
+  }
+  return [...by.values()];
+}
+async function blockAt(time, top) {  // a block at or shortly before this time
+  const at = async b => Number((await rpc(CHAIN, "eth_getBlockByNumber", [hex(b), false])).timestamp);
+  const end = await at(top); let b = top, t = end, pace = 1.5;
+  for (let n = 0; n < 6; n++) {
+    b = Math.max(1, Math.floor(b - (t - time) / pace) - 20); t = await at(b); pace = Math.max(.2, (end - t) / (top - b));
+    if (t <= time && time - t < 600) return [b, t];
+  }
+  throw new Error("node");
+}
+function join(kept, list) {
+  const k = {...kept, tx: kept.tx.slice(), tok: kept.tok.slice(), hold: kept.hold.slice(), done: {...kept.done}}, at = new Map(k.tok.map((t, i) => [t, i]));
+  for (const x of list) {
+    const bought = x.moves.reduce((s, m) => s + Math.max(0, m[1]), 0);
+    k.tx.push([x.t, x.cash, x.moves.map(([id, q]) => {
+      if (!at.has(id)) { at.set(id, k.tok.length); k.tok.push(id); }
+      return [at.get(id), q, q > 0 ? Math.round(Math.max(0, -x.cash) * q / bought) : 0];
+    })]);
+  }
+  return k;
+}
+function before(k) {  // shares that leave without having been bought in this stretch were already there at its start
+  const q = new Map(), low = new Map();
+  for (const [, cash, moves] of k.tx) for (const [i, d] of moves) { const v = (q.get(i) || 0) + d; q.set(i, v); if (v < Math.min(0, (low.get(i) || [0])[0])) low.set(i, [v, cash > 0 ? -v : 0]); }
+  k.hold = [...low].map(([i, [v, c]]) => [i, -v, c]);
+}
+function step(q, cost, moves) {
+  for (const [i, d, c] of moves) {
+    const was = q.get(i) || 0, now = was + d;
+    cost.set(i, d > 0 ? (cost.get(i) || 0) + c : was > 0 ? (cost.get(i) || 0) * Math.max(0, now) / was : 0);
+    if (now > 0) q.set(i, now); else q.delete(i);
+  }
+}
+function roll(k, time) {  // forget everything before this time, keeping what it added up to
+  if (time <= k.t0) return k;
+  const q = new Map(k.hold.map(h => [h[0], h[1]])), cost = new Map(k.hold.map(h => [h[0], h[2]]));
+  let base = k.base, n = 0;
+  for (; n < k.tx.length && k.tx[n][0] <= time; n++) { base += k.tx[n][1]; step(q, cost, k.tx[n][2]); }
+  const tok = [], at = new Map(), re = i => { if (!at.has(i)) { at.set(i, tok.length); tok.push(k.tok[i]); } return at.get(i); };
+  const hold = [...q].map(([i, v]) => [re(i), v, cost.get(i)]), tx = k.tx.slice(n).map(x => [x[0], x[1], x[2].map(m => [re(m[0]), m[1], m[2]])]), done = {};
+  for (const [i, j] of at) if (k.done[i]) done[j] = k.done[i];
+  return {...k, t0: time, base, hold, tx, tok, done};
+}
+// Results of finished markets, and the current price of the running ones.
+async function results(k) {
+  const first = new Map(), held = new Map(), price = new Map();
+  for (const [i, q] of k.hold) { first.set(i, k.t0 - 3 * HOUR); held.set(i, q); }
+  for (const [t, , moves] of k.tx) for (const [i, q] of moves) { if (!first.has(i)) first.set(i, t); held.set(i, (held.get(i) || 0) + q); }
+  const need = new Set([...first.keys()].filter(i => !k.done[i]));
+  if (!need.size) return {held, price};
+  const at = new Map([...need].map(i => [k.tok[i], i])), start = Math.min(...[...need].map(i => first.get(i))) - 60;
+  const walk = async status => {
+    let cursor = null;
+    for (let n = 0; n < 20; n++) {
+      const j = await page(status, "TIMESTAMP", cursor, {start: String(start)});
+      for (const x of j.data) {
+        const i = at.get(x.token_id); if (i === undefined) continue;
+        const m = /-(\d+)m-(\d{10})$/.exec(x.slug || ""), end = m ? Number(m[2]) + 60 * Number(m[1]) : 0;
+        if (x.status === "CLOSED" && (held.get(i) || 0) > 0 && Date.now() / 1000 - end < 900) continue;  // the list is ahead of our block: decide next time. Later on it is dust that was never paid out
+        if (x.status === "OPEN" || !Number.isFinite(x.current_price) || (x.current_price > .01 && x.current_price < .99)) { if (!price.has(i)) price.set(i, x.current_price); }
+        else { k.done[i] = [end || Math.floor(Date.now() / 1000), x.current_price > .5 ? 1 : 0]; price.delete(i); }
+      }
+      cursor = j.pagination && j.pagination.next_cursor;
+      if (!cursor || !j.data.length) return;
+    }
+  };
+  await Promise.all([walk("OPEN"), walk("CLOSED")]);
+  await Promise.all([...need].filter(i => !k.done[i] && held.get(i) > 0 && !price.has(i)).map(async i => {  // bought seconds ago
+    let p;
+    try { p = Number((await getJson(CLOB + "midpoint?token_id=" + k.tok[i])).mid); } catch (e) { p = Number((await getJson(CLOB + "last-trade-price?token_id=" + k.tok[i])).price); }
+    price.set(i, p);
+  }));
+  for (const i of need) if (!k.done[i] && held.get(i) > 0 && !(price.get(i) >= 0 && price.get(i) <= 1)) throw new Error("shares");
+  return {held, price};
+}
+async function older(status, skip) {  // shares from before the top-up, largest value first
+  let sum = 0, cursor = null;
+  for (let n = 0; n < 10; n++) {
+    const j = await page(status, "CURRENT_VALUE", cursor, {limit: "100"});
+    for (const x of j.data) {
+      if (!Number.isFinite(x.current_value)) throw new Error("shares");
+      if (!skip.has(x.token_id) && (status !== "OPEN" || x.status === "OPEN")) sum += x.current_value;  // OPEN repeats the unpaid winnings
+    }
+    cursor = j.pagination && j.pagination.next_cursor;
+    if (!cursor || !j.data.length || j.data[j.data.length - 1].current_value <= 0) return sum;
+  }
+  throw new Error("shares");
+}
+
+// Balance every minute: cash + running shares at cost + winnings on their way.
+function curve(k, extra, from, until) {
+  const out = [], q = new Map(k.hold.map(h => [h[0], h[1]])), cost = new Map(k.hold.map(h => [h[0], h[2]]));
+  let cash = k.base, n = 0;
+  for (let t = from; ; t = Math.min(t + 60, until)) {
+    for (; n < k.tx.length && k.tx[n][0] <= t; n++) { cash += k.tx[n][1]; step(q, cost, k.tx[n][2]); }
+    let shares = 0;
+    for (const [i, v] of q) { const r = k.done[i]; if (r && r[0] <= t) { if (r[1]) shares += v; else q.delete(i); } else shares += cost.get(i); }
+    out.push([t, (cash + shares) / 1e6 + extra]);
+    if (t >= until) return out;
+  }
+}
+const flows = (k, from) => k.tx.filter(x => !x[2].length && Math.abs(x[1]) >= 2e7 && x[0] > from).map(x => [x[0], x[1] / 1e6]);
+
+async function snapshot() {
+  const top = Number(await rpc(CHAIN, "eth_blockNumber", [])) - 2, now = Math.floor(Date.now() / 1000), from = now - DAY;
+  for (const again of [false, true]) {
+    let kept = again ? null : readKept();
+    const loaded = !(kept && kept.t0 <= from && kept.block <= top && top - kept.block < SPAN / 2);
+    if (loaded) { const [b, t] = await blockAt(from - WARM, top); kept = {block: b, t0: t, base: await cashAt(CHAIN, hex(b)), hold: [], tx: [], tok: [], done: {}, last: 0}; }
+    const [list, real] = await Promise.all([top > kept.block ? newTx(kept.block + 1, top) : [], cashAt(CHAIN, hex(top))]);
+    const all = join(kept, list), cash = all.base + all.tx.reduce((s, x) => s + x[1], 0);
+    if (cash !== real) { if (again || loaded) throw new Error("history"); continue; }  // the saved day doesn't add up: load it all again
+    if (loaded) before(all);
+    const skip = new Set(all.tok), [r, a, b] = await Promise.all([results(all), older("OPEN", skip), older("REDEEMABLE", skip)]);
+    let open = a, won = b, last = all.last || 0;
+    for (const [i, v] of r.held) if (v > 0) { const d = all.done[i]; if (d) won += d[1] * v / 1e6; else open += v / 1e6 * r.price.get(i); }
+    for (const x of all.tx) if (x[2].some(m => m[1] > 0)) last = x[0];
+    const total = cash / 1e6 + open + won, line = curve(all, a + b, from, now);
+    line[line.length - 1][1] = total;
+    const safe = join({...kept, hold: all.hold}, list.filter(x => x.block <= top - SAFE));  // the newest blocks are read again next time
+    safe.tok.forEach((id, i) => { const j = all.tok.indexOf(id); if (all.done[j]) safe.done[i] = all.done[j]; });
+    writeKept({...roll(safe, from), block: Math.max(kept.block, top - SAFE), last, extra: a + b, shown: {total, cash: cash / 1e6, open, won, last, at: now}});
+    return {total, cash: cash / 1e6, open, won, last, line, flows: flows(all, from), loaded: list.length, at: now};
+  }
+}
+
+// ---- plot ----
+const NS = "http://www.w3.org/2000/svg", put = (p, tag, at, text) => { const e = document.createElementNS(NS, tag); for (const a in at) e.setAttribute(a, at[a]); if (text !== undefined) e.textContent = text; p.append(e); return e; };
+const local = t => new Date((t + ZONE) * 1000), two = n => String(n).padStart(2, "0"), MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const hm = t => two(local(t).getUTCHours()) + ":" + two(local(t).getUTCMinutes()), dm = t => local(t).getUTCDate() + " " + MON[local(t).getUTCMonth()];
+let shown = null, pick = null;
+function draw() {
+  const box = $("plot"), old = box.querySelector("svg"); if (old) old.remove();
+  pick = null; $("tip").style.display = "none";
+  if (!shown) return;
+  $("empty").hidden = true; $("empty").style.display = "none";
+  const {line, moves} = shown, W = box.clientWidth, H = box.clientHeight, L = 40, R = 14, T = 26, B = 26;
+  const t0 = line[0][0], t1 = line[line.length - 1][0], level = line[0][1];
+  let hi = line[0], lo = line[0]; for (const p of line) { if (p[1] > hi[1]) hi = p; if (p[1] < lo[1]) lo = p; }
+  const raw = Math.max(20, hi[1] - lo[1]) / 5, ten = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * ten).find(s => s >= raw);
+  const y0 = Math.floor((lo[1] - step * .25) / step) * step, y1 = Math.ceil((hi[1] + step * .25) / step) * step;
+  const X = t => L + (t - t0) / Math.max(1, t1 - t0) * (W - L - R), Y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
+  const svg = put(box, "svg", {viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true"}); box.prepend(svg);
+  for (let v = y0; v <= y1 + step / 2; v += step) { put(svg, "line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "var(--grid)"}); put(svg, "text", {x: L - 8, y: Y(v) + 4, "text-anchor": "end"}, "$" + Math.round(v)); }
+  const room = Math.max(2, Math.floor((W - L - R) / 58)), every = [1, 2, 3, 6, 12, 24, 48, 96, 168].map(h => h * HOUR).find(s => (t1 - t0) / s <= room) || 336 * HOUR;
+  for (let t = Math.ceil((t0 + ZONE) / every) * every - ZONE; t <= t1; t += every) {
+    const midnight = (t + ZONE) % (24 * HOUR) === 0;
+    put(svg, "line", {x1: X(t), x2: X(t), y1: H - B, y2: H - B + 5, stroke: "var(--soft)"});
+    put(svg, "text", {x: X(t), y: H - B + 19, "text-anchor": "middle", ...(midnight ? {class: "v"} : {})}, midnight ? dm(t) : hm(t));
+  }
+  put(svg, "line", {x1: L, x2: W - R, y1: Y(level), y2: Y(level), stroke: "var(--soft)", "stroke-width": 1.5, "stroke-dasharray": "6 4"});
+  for (const [t, v] of moves) { put(svg, "line", {x1: X(t), x2: X(t), y1: T, y2: H - B, stroke: "var(--soft)"}); put(svg, "text", {x: X(t) + 5, y: T + 10}, (v > 0 ? usd(v) + " in" : usd(-v) + " out")); }
+  put(svg, "path", {d: line.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(""), fill: "none", stroke: "var(--series)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"});
+  const dot = p => put(svg, "circle", {cx: X(p[0]), cy: Y(p[1]), r: 4.5, fill: "var(--series)", stroke: "var(--card)", "stroke-width": 2});
+  const name = (p, dy, text) => put(svg, "text", {x: Math.min(Math.max(X(p[0]), L + 46), W - R - 46), y: Y(p[1]) + dy, "text-anchor": "middle", class: "v"}, text);
+  const end = line[line.length - 1];
+  if (hi !== end) { dot(hi); name(hi, -10, "High " + usd(hi[1])); }
+  if (lo !== end) { dot(lo); name(lo, 20, "Low " + usd(lo[1])); }
+  dot(end);
+  const tail = line.filter(p => X(p[0]) > W - R - 128).map(p => Y(p[1]) - Y(level)), clear = (a, b) => !tail.some(v => v > a && v < b);
+  const spot = clear(0, 20) ? 15 : clear(-20, 0) ? -7 : 0;  // name the dashed line where the balance line leaves room
+  if (spot) put(svg, "text", {x: W - R, y: Y(level) + spot, "text-anchor": "end"}, "24 h ago " + usd(level));
+  const hair = put(svg, "line", {y1: T, y2: H - B, stroke: "var(--soft)", visibility: "hidden"}), ball = put(svg, "circle", {r: 5, fill: "var(--series)", stroke: "var(--card)", "stroke-width": 2, visibility: "hidden"});
+  pick = {n: line.length, i: line.length - 1, at: x => { const t = t0 + (x - L) / (W - L - R) * (t1 - t0); let a = 0, b = line.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (line[m][0] < t) a = m; else b = m; } return t - line[a][0] < line[b][0] - t ? a : b; },
+    show(i) {
+      this.i = i; const p = line[i], x = X(p[0]), tip = $("tip"), d = p[1] - level;
+      for (const [e, a] of [[hair, {x1: x, x2: x}], [ball, {cx: x, cy: Y(p[1])}]]) { for (const k in a) e.setAttribute(k, a[k]); e.setAttribute("visibility", "visible"); }
+      const b = document.createElement("b"), s = document.createElement("span"), u = document.createElement("span");
+      b.textContent = usd(p[1]); s.textContent = dm(p[0]) + ", " + hm(p[0]); u.textContent = (d < 0 ? "−" : "+") + usd(Math.abs(d)) + " against 24 hours ago";
+      tip.replaceChildren(b, s, document.createElement("br"), u); tip.style.display = "block"; tip.style.transform = "none";
+      const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.transform = `translate(${Math.max(0, Math.min(W - w, x + 14 + w > W ? x - w - 14 : x + 14))}px,${Y(p[1]) < (T + H - B) / 2 ? Math.min(H - h, Y(p[1]) + 16) : Math.max(0, Y(p[1]) - h - 16)}px)`;
+    },
+    hide() { hair.setAttribute("visibility", "hidden"); ball.setAttribute("visibility", "hidden"); $("tip").style.display = "none"; }};
+}
+$("plot").addEventListener("pointermove", e => { if (pick) pick.show(pick.at(e.clientX - $("plot").getBoundingClientRect().left)); });
+$("plot").addEventListener("pointerdown", e => { if (pick) pick.show(pick.at(e.clientX - $("plot").getBoundingClientRect().left)); });
+$("plot").addEventListener("pointerleave", () => pick && pick.hide());
+$("plot").addEventListener("blur", () => pick && pick.hide());
+$("plot").addEventListener("keydown", e => {
+  const d = {ArrowLeft: -5, ArrowRight: 5, Home: -1e9, End: 1e9}[e.key];
+  if (pick && d) { e.preventDefault(); pick.show(Math.max(0, Math.min(pick.n - 1, pick.i + d))); }
+});
+new ResizeObserver(() => draw()).observe($("plot"));
+
+function show(s) {
+  shown = {line: s.line, moves: s.flows};
+  $("total").textContent = usd(s.total); $("cash").textContent = usd(s.cash); $("open").textContent = usd(s.open); $("won").textContent = usd(s.won);
+  const level = s.line[0][1], moved = s.flows.reduce((a, f) => a + f[1], 0), d = s.total - level - moved, n = document.createElement("span");
+  n.className = d < 0 ? "down" : "up"; n.textContent = (d < 0 ? "−" : "+") + usd(Math.abs(d)) + (level > 1 ? " (" + Math.abs(100 * d / level).toFixed(1) + "%)" : "");
+  $("sub").replaceChildren(n, " in 24 hours" + (moved ? ", without money moved in or out" : ""));
+  const by = new Map(); for (const [t, v] of s.line) { const h = Math.floor((t + ZONE) / HOUR) * HOUR - ZONE, r = by.get(h); if (r) { r.v = v; r.lo = Math.min(r.lo, v); r.hi = Math.max(r.hi, v); } else by.set(h, {v, lo: v, hi: v}); }
+  $("rows").replaceChildren(...[...by].reverse().map(([h, r]) => { const tr = document.createElement("tr"); for (const c of [dm(h) + ", " + hm(h), usd(r.v), usd(r.lo), usd(r.hi)]) { const td = document.createElement("td"); td.textContent = c; tr.append(td); } return tr; }));
+  draw();
+}
+const clock = t => dm(t / 1000) + ", " + hm(t / 1000) + ":" + two(new Date(t).getUTCSeconds());
+function ago(t, now) {
+  if (!t) return "over 24 h ago";
+  const m = Math.max(0, Math.floor((now - t) / 60000)), h = Math.floor(m / 60);
+  return m < 1 ? "less than a minute ago" : m < 60 ? m + (m === 1 ? " minute ago" : " minutes ago") : h + " h " + (m % 60) + " min ago";
+}
+let busy = false, lastTry = 0;
+async function check() {
+  if (busy || !WALLET) return;
+  busy = true; lastTry = Date.now();
+  const b = $("go"); b.disabled = true; b.textContent = "Checking…"; $("total").classList.add("old");
+  try {
+    const s = await snapshot();
+    show(s); $("note").textContent = ""; $("total").classList.remove("old"); $("trade").textContent = ago(s.last * 1000, Date.now()); $("when").textContent = clock(s.at * 1000) + " Almaty time"; window.lastCheck = s;
+  } catch (e) {
+    window.lastError = String(e && e.message);
+    $("note").textContent = "Couldn't load the latest numbers. Check your internet connection and try again in a minute."; if (!shown) $("empty").textContent = "No data yet.";
+  } finally { busy = false; b.disabled = false; b.textContent = "Check again"; }
+}
+function start(address) {
+  WALLET = address.toLowerCase(); ME = "0x" + w64(WALLET); store.set("balance-wallet", WALLET);
+  $("ask").hidden = true; $("view").hidden = false; $("go").hidden = false;
+  const k = readKept();
+  if (k && k.shown) try {  // yesterday's visit first, then the fresh numbers
+    const s = k.shown, line = curve(k, k.extra, k.t0, s.at); line[line.length - 1][1] = s.total;
+    show({...s, line, flows: flows(k, k.t0)}); $("total").classList.add("old"); $("when").textContent = "Last checked " + clock(s.at * 1000);
+  } catch (e) { memory = null; }
+  check();
+}
+$("go").addEventListener("click", check);
+$("ask").addEventListener("submit", e => { e.preventDefault(); const a = $("address").value.trim(); if (good(a)) { $("note").textContent = ""; history.replaceState(null, "", "#" + a.toLowerCase()); start(a); } else $("note").textContent = "That isn't a wallet address. It starts with 0x and has 42 characters."; });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastTry > 60000) check(); });  // coming back to the page
+{
+  const link = location.hash.slice(1), saved = store.get("balance-wallet"), a = good(link) ? link : good(saved) ? saved : "";
+  if (a) { if (!good(link)) history.replaceState(null, "", "#" + a); start(a); } else { $("ask").hidden = false; $("view").hidden = true; $("go").hidden = true; }
+}
+</script>
+</body>
+</html>
